@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Showroom placement finder</title>
+<meta name="claude:search" content="Interactive floor-plan tool for placing showroom machines at full size. Tap a printer, component or back-of-house item on the 60 by 39 foot plan to see its size, how far each side is from every wall, which wall is closest, and the two tape measurements that locate its corner. Zooms and pans on phones. A measuring and layout helper for marking a floor before installation.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111214);--ink:light-dark(#1d1c1e,#ececee);--mut:light-dark(#5d6168,#a3a7ae);--line:light-dark(#dfe2e6,#2c2f34);--card:light-dark(#f6f6f7,#1a1c1f);--pu:light-dark(#702877,#c58bd0);--pub:light-dark(#702877,#7d3a85);--tint:light-dark(#f4ecf5,#2a1d2c);--bl:light-dark(#1e5e9e,#7fb2e6);--te:light-dark(#11806f,#5fd1bd);--floor:light-dark(#ffffff,#16181b);--boh:light-dark(#eef0f2,#202327);--wall:light-dark(#231f20,#d9dadc);--hi:#e8a317}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--pub);color:#fff;padding:14px 20px}
+header .in{max-width:1400px;margin:auto;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;justify-content:space-between}
+h1{font-size:clamp(22px,3vw,32px);line-height:1.1;margin:0;font-weight:800}
+header p{margin:0;font-size:14px;opacity:.9}
+@media(max-width:600px){header{padding:10px 16px}h1{font-size:22px}header p{font-size:13px}}
+</style>
+<header><div class="in"><h1>Showroom placement finder</h1><p>Concept D (rev 3) · room 60'-0" × 39'-0" · full-size coordinates</p></div></header>
+
+<style>
+main{max-width:1400px;margin:auto;padding:16px 20px 32px;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;align-items:start}
+@media(max-width:980px){main{grid-template-columns:minmax(0,1fr)}}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.bar label{font-size:14px;color:var(--mut)}
+select{min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);max-width:100%}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{min-height:44px;padding:0 14px;border:0;background:var(--card);cursor:pointer;font-size:14px;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--pub);color:#fff}
+.plan{border:1px solid var(--line);border-radius:10px;background:var(--floor);padding:6px;overflow:auto;-webkit-overflow-scrolling:touch}
+.plan.z2 svg{width:max(860px,200%);max-width:none}
+@media(max-width:700px){main{padding:12px 12px 24px}.plan.z2{max-height:58vh}.bar{gap:6px}.bar label{width:100%}.seg button{padding:0 11px}.hint{font-size:12px}}
+svg{display:block;width:100%;height:auto;touch-action:manipulation}
+.it{cursor:pointer}
+.it rect,.it circle{transition:fill .15s}
+.it:hover rect.b,.it:hover circle.b{stroke:var(--hi);stroke-width:4}
+.hint{font-size:13px;color:var(--mut);margin:8px 2px 0}
+</style>
+<main>
+<section>
+<div class="bar">
+<label for="pick">Item</label>
+<select id="pick"></select>
+<div class="seg" role="group" aria-label="Measure to"><button id="mBody" aria-pressed="true">Machine body</button><button id="mReq" aria-pressed="false">Required space</button></div>
+<div class="seg" role="group" aria-label="Zoom"><button data-z="fit" aria-pressed="true">Fit</button><button data-z="z2" aria-pressed="false">Zoom</button></div>
+<div class="seg" role="group" aria-label="Units"><button data-u="ftin" aria-pressed="true">ft-in</button><button data-u="in" aria-pressed="false">in</button><button data-u="mm" aria-pressed="false">mm</button></div>
+</div>
+<div class="plan" id="plan"><svg id="svg" viewBox="-40 -34 800 548" role="img" aria-label="Showroom floor plan, 60 by 39 feet"></svg></div>
+<p class="hint">Tap any item on the plan, including back-of-house storage and the partition doors. Use Zoom and drag to move around on a phone. Plan units are real inches: 1 unit = 1 inch, so 60' = 720 units. Back of house is the grey band behind the partition.</p>
+</section>
+
+<style>
+aside{position:sticky;top:12px;display:grid;gap:14px}
+@media(max-width:980px){aside{position:static}}
+.card{border:1px solid var(--line);border-radius:10px;padding:16px;background:var(--card)}
+.card h2{font-size:24px;line-height:1.15;margin:0 0 2px;font-weight:800}
+.sub{font-size:14px;color:var(--mut);margin:0 0 12px}
+.size{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}.size div{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--bg)}.size span{display:block;font-size:13px;color:var(--mut)}.size b{font-size:20px;font-variant-numeric:tabular-nums}@media(max-width:400px){.size{gap:6px}.size div{padding:7px 8px}.size b{font-size:16px}.size span{font-size:12px}}
+.near{background:var(--tint);border-radius:8px;padding:12px 14px;margin-bottom:12px}
+.near .k{font-size:13px;color:var(--mut)}
+.near .v{font-size:30px;font-weight:800;color:var(--pu);line-height:1.1}
+.near .w{font-size:15px;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td,th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:13px;color:var(--mut);font-weight:600}
+td.n{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+tr.on td{color:var(--pu);font-weight:800}
+.steps{margin:0;padding-left:20px;font-size:15px}
+.steps li{margin-bottom:6px}
+.steps b{color:var(--pu)}
+.copy{margin-top:10px;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600;font-size:14px}
+.note{font-size:13px;color:var(--mut);margin:10px 0 0}
+</style>
+<aside>
+<div class="card" id="info"></div>
+<div class="card">
+<h3 style="margin:0 0 6px;font-size:16px">How walls are measured</h3>
+<p class="note" style="margin:0">Left and right walls are the room's inside faces (x 0' and x 60'). The back wall is the showroom face of the partition (7'-2" from the building's rear wall); back-of-house items measure to the building's rear wall and the back of the partition (back of house is 60'-0" × 6'-11" deep, plus the 3" partition). The front is the rail line at 39'-0". Positions are planning values: check each machine's real footprint before taping the floor.</p>
+</div>
+</aside>
+</main>
+<style>
+#dock{display:none}
+@media(max-width:980px){
+ body{padding-bottom:92px}
+ #dock{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:5;gap:10px;align-items:center;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--pub);color:#fff;box-shadow:0 -4px 16px rgba(0,0,0,.18)}
+ #dock .t{flex:1;min-width:0}
+ #dock .nm{font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #dock .ln{font-size:13px;line-height:1.35;opacity:.95}
+ #dock button{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid rgba(255,255,255,.6);background:transparent;color:#fff;font-weight:700;font-size:14px;cursor:pointer;flex:none}
+}
+</style>
+<div id="dock" aria-live="polite"><div class="t"><div class="nm" id="dN"></div><div class="ln" id="dS"></div><div class="ln" id="dW"></div></div><button id="dGo">Details</button></div>
+
+<script>
+{
+const FT=12;
+// x from left wall, z from building rear wall, in feet. b = body, r = required space (optional)
+const items=[
+ {id:'brand',h:9,g:'Walls & dividers',n:'Brand & applications wall',b:[0,9.5,1,28],c:'wall'},
+ {id:'div',h:8,g:'Walls & dividers',n:'Modular divider (4 modules)',b:[19.8,7.3,0.4,15.76],c:'wall'},
+ {id:'scr',h:8,g:'Walls & dividers',n:'AJ-1300 fabric screen',b:[38.75,7.6,0.3,11.8],c:'wall'},
+ {id:'d1',h:2.5,g:'Label printers',n:'Pod D1 · QL-E100 + QL-60',b:[1.05,9.6,2.5,6],c:'bl'},
+ {id:'d2',h:2.5,g:'Label printers',n:'Pod D2 · QL-125',b:[1.05,15.9,2.5,6],c:'bl'},
+ {id:'d3',h:2.5,g:'Label printers',n:'Pod D3 · QL-300',b:[1.05,22.2,2.5,6],c:'bl'},
+ {id:'d4',h:2.5,g:'Label printers',n:'Pod D4 · QL-900',b:[1.05,28.5,2.5,6],c:'bl'},
+ {id:'q435',h:4.1667,g:'Label printers',n:'QL-435',b:[8.65,7.8,2.98,2.87],r:[8.5,7.6,3.28,3.28],c:'bl'},
+ {id:'q425',h:4.125,g:'Label printers',n:'QL-425',b:[12.6,7.99,2.89,2.51],r:[12.4,7.6,3.28,3.28],c:'bl'},
+ {id:'t2c',h:2.6083,g:'Label printers',n:'T2-C (printer)',b:[16.6,8.41,1.9,1.98],r:[16.3,8.15,2.5,2.5],c:'bl',rn:'table'},
+ {id:'lf',h:2.25,g:'Label printers',n:'LF-200 (machine)',b:[17.45,12.4,2.25,3.83],r:[17.3,11.3,2.5,6],c:'bl',rn:'table'},
+ {id:'flex',h:2.5,g:'Label printers',n:'Flex dock table',b:[17.3,17.6,2.5,5.4],c:'tab'},
+ {id:'cart',h:2.5833,g:'Label printers',n:'GetLabels materials cart',b:[12.4,26.4,5,2.4],c:'pu'},
+ {id:'rack',h:4.5833,g:'Label printers',n:'Sample take-away rack',b:[11.7,35.4,1.3,2.6],c:'pu'},
+ {id:'t3',h:6,g:'AstroJet',n:'T3-OPX',b:[20.55,9.27,3.33,11.67],r:[20.5,7.6,5,15],c:'te'},
+ {id:'aj8',h:5.8333,g:'AstroJet',n:'AJ-800',b:[29.7,9,7.5,11.5],r:[28.2,7.5,10.5,14.5],c:'te'},
+ {id:'aj2',h:2.1667,g:'AstroJet',n:'AJ-200 (machine)',b:[39.25,8.5,2,5],r:[39.15,8,2.5,6],c:'te',rn:'table'},
+ {id:'stk',g:'AJ-1300',n:'AJ-1300 stacker',b:[46.14,14.23,7.41,6.55],c:'te'},
+ {id:'ext',g:'AJ-1300',n:'AJ-1300 exit tray',b:[46.08,20.88,10,4],c:'te'},
+ {id:'prn',g:'AJ-1300',n:'AJ-1300 printer',b:[46.09,25.04,7.5,4],c:'te'},
+ {id:'fdr',g:'AJ-1300',n:'AJ-1300 feeder',b:[46.09,29.21,7.5,5.4],c:'te'},
+ {id:'blw',g:'AJ-1300',n:'AJ-1300 blower',b:[56.59,25.23,3,5.5],c:'te'},
+ {id:'dct',g:'AJ-1300',n:'AJ-1300 duct',b:[53.59,25.29,3,1.02],c:'te'},
+ {id:'aj13',h:5.5,g:'AJ-1300',n:'AJ-1300 required space',b:[38.77,7.39,21,31.5],c:'req'},
+ {id:'xf',g:'AJ-1300',n:'Transformer',b:[57.4,22.8,2,2],c:'dk'},
+ {id:'pin',g:'AJ-1300',n:'Infeed pallet (blanks)',b:[54.08,34.74,4,4],c:'pal'},
+ {id:'pout',g:'AJ-1300',n:'Outfeed pallet (printed)',b:[54.27,13.16,4,4],c:'pal'},
+ {id:'ht',h:3.5,g:'Floor',n:'Mobile high-top (Ø 3\'-2")',b:[27.4,28.4,3.2,3.2],c:'circ'},
+ {id:'bz',g:'Back of house',n:'Back of house (whole area)',b:[0,0,60,6.92],c:'zone'},
+ {id:'pk1',h:2.5,g:'Back of house',n:'Pod parking 1',b:[1.5,1.2,6,2.5],c:'boh'},
+ {id:'pk2',h:2.5,g:'Back of house',n:'Pod parking 2',b:[1.5,4.0,6,2.5],c:'boh'},
+ {id:'dd',h:2.5,g:'Back of house',n:'Remote demo desk',b:[10,1.2,8,2.5],c:'boh'},
+ {id:'tb',h:3,g:'Back of house',n:'Tech bench',b:[19.5,1.2,8.5,1.9],c:'boh'},
+ {id:'ink',h:6,g:'Back of house',n:'Ink & parts cabinet',b:[19.5,3.6,4,3],c:'boh'},
+ {id:'si',h:3,g:'Back of house',n:'Sample intake bench',b:[29.5,1.2,8.5,1.9],c:'boh'},
+ {id:'bins',h:5,g:'Back of house',n:'Bins',b:[29.3,3.6,2.4,3.25],c:'boh'},
+ {id:'spr',h:6,g:'Back of house',n:'Spares cabinet',b:[32.2,3.6,4,3],c:'boh'},
+ {id:'mr',g:'Back of house',n:'Media rack',b:[38.5,1.2,5.75,1.5],c:'boh'},
+ {id:'rp',g:'Back of house',n:'Roll pallet',b:[38.5,3.2,4,3.5],c:'pal'},
+ {id:'r1',h:7,g:'Back of house',n:'AV / network rack R1',b:[44.7,1.2,3,2.6],c:'dk'},
+ {id:'cr',g:'Back of house',n:'Corrugated reserve pallet',b:[48.2,1.0,3.6,4],c:'pal'},
+ {id:'part',h:8,g:'Partition openings',n:'Partition wall (3" thick)',b:[0,6.92,60,0.25],c:'wall'},
+ {id:'o1',g:'Partition openings',n:'6\' cart door',b:[2,6.92,6,0.25],c:'open'},
+ {id:'o2',g:'Partition openings',n:'3\' supply door',b:[25.3,6.92,3,0.25],c:'open'},
+ {id:'o3',g:'Partition openings',n:'6\' pallet lane',b:[52,6.92,6,0.25],c:'open'},
+ {id:'p1',g:'Power posts',n:'P1 · divider post (T3-OPX)',b:[20.0,15.0,0.4,0.4],c:'pw'},
+ {id:'p3',g:'Power posts',n:'P3 · pole (AJ-200, AJ-1300 data)',b:[39.4,14.2,0.4,0.4],c:'pw'},
+ {id:'p4',g:'Power posts',n:'P4 · divider post (LF-200)',b:[19.8,17.25,0.4,0.4],c:'pw'},
+ {id:'p5',g:'Power posts',n:'P5 · screen post (display)',b:[38.5,14.2,0.4,0.4],c:'pw'},
+];
+const W=60,D=39,PART=7.17,RAIL=39;
+const fill={wall:['#231F20','#231F20'],bl:['#d9e6fa','#1e5e9e'],te:['#d5f0ea','#11806f'],tab:['#f3f3f2','#8a919b'],pu:['#f3eaf4','#702877'],req:['none','#c9a227'],dk:['#8a919b','#231f20'],pal:['#f3e3c8','#a9520f'],circ:['#ffffff','#8a919b'],pw:['#1e5e9e','#1e5e9e'],boh:['#dfe3e7','#6b7078'],zone:['none','transparent'],open:['#e8a317','#e8a317']};
+const svg=document.getElementById('svg'),pick=document.getElementById('pick'),info=document.getElementById('info');
+let sel='aj8',mode='b',unit='ftin';
+try{const s=JSON.parse(localStorage.getItem('placefinder')||'{}');if(s.sel&&items.some(i=>i.id===s.sel))sel=s.sel;if(s.unit)unit=s.unit;if(s.mode)mode=s.mode}catch(e){}
+const save=()=>{try{const o=JSON.parse(localStorage.getItem('placefinder')||'{}');localStorage.setItem('placefinder',JSON.stringify({...o,sel,unit,mode}))}catch(e){}};
+const I=v=>v*FT;
+function fmt(ft){
+ const inch=Math.round(Math.abs(ft)*FT*4)/4;
+ if(unit==='mm')return Math.round(Math.abs(ft)*304.8).toLocaleString()+' mm';
+ const whole=Math.floor(inch),q=inch-whole,fr=q===.25?'¼':q===.5?'½':q===.75?'¾':'';
+ if(unit==='in')return whole.toLocaleString()+fr+'"';
+ const f=Math.floor(whole/12),i=whole%12;
+ return f+"'-"+i+fr+'"';
+}
+function geom(it){return (mode==='r'&&it.r)?it.r:it.b}
+function walls(it){
+ const [x,z,w,d]=geom(it),boh=z+d<=PART+0.01&&it.c!=='open'&&it.id!=='part';
+ const list=[
+  {k:'L',n:'Left wall',v:x,side:'left side'},
+  {k:'R',n:'Right wall',v:W-(x+w),side:'right side'},
+  boh?{k:'B',n:'Rear wall (building)',v:z,side:'back'}:{k:'B',n:'Back wall (partition face)',v:Math.max(0,z-PART),side:'back'},
+  boh?{k:'F',n:'Partition (back-of-house side)',v:Math.max(0,6.92-(z+d)),side:'front'}:{k:'F',n:'Front rail line',v:RAIL-(z+d),side:'front'},
+ ];
+ return list;
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function draw(){
+ const it=items.find(i=>i.id===sel),[x,z,w,d]=geom(it);
+ let s='';
+ s+=`<rect x="0" y="0" width="${I(W)}" height="${I(PART)}" fill="var(--boh)"/>`;
+ s+=`<text x="${I(55.9)}" y="${I(3.2)}" font-size="13" text-anchor="middle" fill="var(--mut)">Back of</text><text x="${I(55.9)}" y="${I(3.2)+15}" font-size="13" text-anchor="middle" fill="var(--mut)">house</text>`;
+ s+=`<rect x="0" y="0" width="${I(W)}" height="${I(D)}" fill="none" stroke="var(--wall)" stroke-width="5"/>`;
+ s+=`<line x1="0" y1="${I(D)}" x2="${I(W)}" y2="${I(D)}" stroke="var(--floor)" stroke-width="6"/>`;
+ s+=`<line x1="0" y1="${I(D)}" x2="${I(W)}" y2="${I(D)}" stroke="#c9a227" stroke-width="3" stroke-dasharray="10 6"/>`;
+ for(const [px,pw] of [[0,2],[8,17.3],[28.3,23.7],[58,2]])s+=`<rect x="${I(px)}" y="${I(6.92)}" width="${I(pw)}" height="3" fill="var(--wall)"/>`;
+ for(const g of items){
+  const [gx,gz,gw,gd]=g.b,[f,st]=fill[g.c],on=g.id===sel;
+  const lab=g.c==='pw'?g.n.split(' ')[0]:'';
+  let shape;
+  if(g.c==='circ')shape=`<circle class="b" cx="${I(gx+gw/2)}" cy="${I(gz+gd/2)}" r="${I(gw/2)}" fill="${on?'var(--tint)':f}" stroke="${on?'var(--pu)':st}" stroke-width="${on?4:1.5}"/>`;
+  else shape=`<rect class="b" x="${I(gx)}" y="${I(gz)}" width="${I(gw)}" height="${I(gd)}" fill="${on&&g.c!=='req'?'var(--tint)':f}" stroke="${on?'var(--pu)':st}" stroke-width="${on?4:g.c==='req'?1.5:1.5}" ${g.c==='req'?'stroke-dasharray="8 6"':''}/>`;
+  if(g.r&&g.id===sel)s+=`<rect x="${I(g.r[0])}" y="${I(g.r[1])}" width="${I(g.r[2])}" height="${I(g.r[3])}" fill="none" stroke="#c9a227" stroke-width="1.5" stroke-dasharray="8 6"/>`;
+  const hw=Math.max(gw,2.4),hd=Math.max(gd,2.4),hit=(gw<2.4||gd<2.4)&&g.c!=='zone'&&g.id!=='part'?`<rect x="${I(gx+gw/2-hw/2)}" y="${I(gz+gd/2-hd/2)}" width="${I(hw)}" height="${I(hd)}" fill="transparent"/>`:'';
+  s+=`<g class="it" data-id="${g.id}" tabindex="-1">${hit}${g.c==='req'?`<rect x="${I(gx)}" y="${I(gz)}" width="${I(gw)}" height="${I(gd)}" fill="transparent" stroke="transparent" stroke-width="14" style="pointer-events:stroke"/>`:''}${shape}${lab?`<text x="${I(gx+gw/2)}" y="${I(gz)-6}" font-size="13" text-anchor="middle" font-weight="800" fill="var(--bl)">${lab}</text>`:''}</g>`;
+ }
+ const shortN=n=>n.replace(' (machine)','').replace(' (printer)','').replace('AJ-1300 ','').replace(/ ·.*/,'').replace(/ \(.*\)/,'').replace('GetLabels materials cart','GetLabels cart').replace('AV / network rack R1','R1').replace('Corrugated reserve pallet','Corrugated').replace(' cabinet','').replace(' bench','').replace('Sample take-away rack','Samples');
+ for(const g of items){
+  if(['wall','req','pw','circ','zone','open'].includes(g.c))continue;
+  const [gx,gz,gw,gd]=g.b,vert=gd>gw*1.4&&gw<3.5;
+  const cx=I(gx+gw/2),cy=I(gz+gd/2);
+  const t=shortN(g.n),room=(vert?I(gd):I(gw))*0.88,fs=Math.max(6,Math.min(13,room/(t.length*0.6),(vert?I(gw):I(gd))*0.6));
+  s+=`<text x="${cx}" y="${cy}" font-size="${fs.toFixed(1)}" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#1d1c1e" style="pointer-events:none" ${vert?`transform="rotate(-90 ${cx} ${cy})"`:''}>${esc(t)}</text>`;
+ }
+ s+=`<text x="${I(29)}" y="${I(30)+5}" font-size="12" text-anchor="middle" fill="#5d6168" style="pointer-events:none">High-top</text>`;
+ // dims to nearest x wall and z wall
+ const ws=walls(it),wx=ws[0].v<=ws[1].v?ws[0]:ws[1],wz=ws[2].v<=ws[3].v?ws[2]:ws[3];
+ const cz=z+d/2,cx=x+w/2,boh=z+d<=PART+0.01&&it.c!=='open'&&it.id!=='part',bz=boh?0:PART;
+ const dimH=(x1,x2,yy,t)=>`<line x1="${I(x1)}" y1="${I(yy)}" x2="${I(x2)}" y2="${I(yy)}" stroke="var(--hi)" stroke-width="3" marker-start="url(#a)" marker-end="url(#a)"/><rect x="${I((x1+x2)/2)-44}" y="${I(yy)-24}" width="88" height="20" rx="4" fill="var(--hi)"/><text x="${I((x1+x2)/2)}" y="${I(yy)-9}" font-size="14" font-weight="800" text-anchor="middle" fill="#1d1c1e">${t}</text>`;
+ const dimV=(z1,z2,xx,t)=>`<line x1="${I(xx)}" y1="${I(z1)}" x2="${I(xx)}" y2="${I(z2)}" stroke="var(--hi)" stroke-width="3" marker-start="url(#a)" marker-end="url(#a)"/><rect x="${I(xx)+6}" y="${I((z1+z2)/2)-10}" width="88" height="20" rx="4" fill="var(--hi)"/><text x="${I(xx)+50}" y="${I((z1+z2)/2)+5}" font-size="14" font-weight="800" text-anchor="middle" fill="#1d1c1e">${t}</text>`;
+ if(wx.v>0.02)s+=wx.k==='L'?dimH(0,x,cz,fmt(wx.v)):dimH(x+w,W,cz,fmt(wx.v));
+ if(wz.v>0.02)s+=wz.k==='B'?dimV(bz,z,cx,fmt(wz.v)):dimV(z+d,boh?6.92:RAIL,cx,fmt(wz.v));
+ const P='var(--pu)',o=1.1,wy=wz.k==='B'?I(z+d+o):I(z-o),dx=wx.k==='L'?I(x+w+o):I(x-o),lx=wx.k==='L'?dx+4:dx-84,ty=wz.k==='B'?wy+4:wy-22;
+ s+=`<g style="pointer-events:none"><line x1="${I(x)}" y1="${wy}" x2="${I(x+w)}" y2="${wy}" stroke="${P}" stroke-width="2.5"/><line x1="${I(x)}" y1="${wy-7}" x2="${I(x)}" y2="${wy+7}" stroke="${P}" stroke-width="2.5"/><line x1="${I(x+w)}" y1="${wy-7}" x2="${I(x+w)}" y2="${wy+7}" stroke="${P}" stroke-width="2.5"/>
+ <rect x="${I(x+w/2)-40}" y="${ty}" width="80" height="18" rx="4" fill="${P}"/><text x="${I(x+w/2)}" y="${ty+14}" font-size="13" font-weight="800" text-anchor="middle" fill="#fff">${fmt(w)}</text>
+ <line x1="${dx}" y1="${I(z)}" x2="${dx}" y2="${I(z+d)}" stroke="${P}" stroke-width="2.5"/><line x1="${dx-7}" y1="${I(z)}" x2="${dx+7}" y2="${I(z)}" stroke="${P}" stroke-width="2.5"/><line x1="${dx-7}" y1="${I(z+d)}" x2="${dx+7}" y2="${I(z+d)}" stroke="${P}" stroke-width="2.5"/>
+ <rect x="${lx}" y="${I(z+d/2)-9}" width="80" height="18" rx="4" fill="${P}"/><text x="${lx+40}" y="${I(z+d/2)+5}" font-size="13" font-weight="800" text-anchor="middle" fill="#fff">${fmt(d)}</text></g>`;
+ const ax=wx.k==='L'?x:x+w,az=wz.k==='B'?z:z+d;
+ s+=`<circle cx="${I(ax)}" cy="${I(az)}" r="7" fill="var(--hi)" stroke="#1d1c1e" stroke-width="2"/>`;
+ svg.innerHTML=`<defs><marker id="a" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto"><circle cx="5" cy="5" r="3" fill="var(--hi)"/></marker></defs>`+s+
+  `<text x="0" y="-12" font-size="14" fill="var(--mut)">Left wall · x 0'</text><text x="${I(W)}" y="-12" font-size="14" text-anchor="end" fill="var(--mut)">Right wall · x 60'</text><text x="${I(30)}" y="${I(D)+24}" font-size="14" text-anchor="middle" fill="var(--mut)">Front rail line · 39'-0" (walkway)</text>`;
+ panel(it,ws,wx,wz);
+}
+function panel(it,ws,wx,wz){
+ const [x,z,w,d]=geom(it),near=[...ws].sort((a,b)=>a.v-b.v)[0];
+ const reqLabel=it.rn==='table'?'table':'required space';
+ const shown=(mode==='r'&&it.r)?(it.rn==='table'?'Table':'Required space'):'Body';
+ const cornerX=wx.k==='L'?'left':'right',cornerZ=wz.k==='B'?'back':'front';
+ const brand=wx.k==='L'&&x>1&&z<37.5&&z+d>9.5&&x<4;
+ document.getElementById('dN').textContent=it.n;
+ document.getElementById('dS').textContent=`Size ${fmt(w)} × ${fmt(d)}${it.h&&!(mode==='r'&&it.r)?' × '+fmt(it.h)+' H':''}`;
+ document.getElementById('dW').textContent=`Closest: ${fmt(near.v)} to ${near.n.toLowerCase()}`;
+ info.innerHTML=`<h2>${esc(it.n)}</h2><p class="sub">${it.r?`Showing the ${shown.toLowerCase()}. Switch to “${mode==='r'?'Machine body':'Required space'}” for its ${mode==='r'?'body':reqLabel}.`:'&nbsp;'}</p>
+ <div class="size"><div><span>Left–right</span><b>${fmt(w)}</b></div><div><span>Front–back</span><b>${fmt(d)}</b></div><div><span>Height</span><b>${it.h&&!(mode==='r'&&it.r)?fmt(it.h):'—'}</b></div></div>
+ <div class="near"><div class="k">Closest wall</div><div class="v">${fmt(near.v)}</div><div class="w">${near.n}, from the ${near.side}</div></div>
+ <table><thead><tr><th>Wall</th><th style="text-align:right">Gap</th></tr></thead><tbody>${ws.map(r=>`<tr class="${r===near?'on':''}"><td>${r.n}</td><td class="n">${fmt(r.v)}</td></tr>`).join('')}</tbody></table>
+ <h3 style="margin:14px 0 6px;font-size:16px">To mark it on the floor</h3>
+ <ol class="steps"><li>From the <b>${wx.n.toLowerCase()}</b>, measure <b>${fmt(wx.v)}</b> to the item's ${cornerX} edge.</li><li>From the <b>${wz.n.toLowerCase()}</b>, measure <b>${fmt(wz.v)}</b> to its ${cornerZ} edge.</li><li>That point is the item's ${cornerZ}-${cornerX} corner (yellow dot). Square it to the walls: it runs ${fmt(w)} left–right and ${fmt(d)} front–back.</li></ol>
+ ${brand?`<p class="note">The brand wall build-out is 1'-0" deep. Measured from its face instead of the room wall: ${fmt(x-1)}.</p>`:''}
+ ${it.id==='aj13'?`<p class="note">This is the AJ-1300's overall required envelope. Place each module from its own entry in the list.</p>`:''}
+ <button class="copy" id="cp">Copy measurements</button><span id="cpm" class="note" style="margin-left:8px"></span>`;
+ document.getElementById('cp').onclick=async()=>{
+  const t=`${it.n}\nSize (${shown.toLowerCase()}): ${fmt(w)} left–right × ${fmt(d)} front–back${it.h&&!(mode==='r'&&it.r)?` × ${fmt(it.h)} high`:''}\n`+ws.map(r=>`${r.n}: ${fmt(r.v)}`).join('\n')+`\nCorner: ${fmt(wx.v)} from ${wx.n.toLowerCase()}, ${fmt(wz.v)} from ${wz.n.toLowerCase()}`;
+  try{await navigator.clipboard.writeText(t);document.getElementById('cpm').textContent='Copied'}catch(e){document.getElementById('cpm').textContent='Copy not allowed here'}
+ };
+}
+// select options
+const groups=[...new Set(items.map(i=>i.g))];
+pick.innerHTML=groups.map(g=>`<optgroup label="${esc(g)}">`+items.filter(i=>i.g===g).map(i=>`<option value="${i.id}">${esc(i.n)}</option>`).join('')+'</optgroup>').join('');
+const plan=document.getElementById('plan'),rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let zoom=innerWidth<=700?'z2':'fit';
+try{const s=JSON.parse(localStorage.getItem('placefinder')||'{}');if(s.zoom)zoom=s.zoom}catch(e){}
+function center(){
+ if(plan.scrollWidth<=plan.clientWidth+2&&plan.scrollHeight<=plan.clientHeight+2)return;
+ const it=items.find(i=>i.id===sel),[x,z,w,d]=geom(it),k=svg.getBoundingClientRect().width/800;
+ plan.scrollTo({left:(I(x+w/2)+40)*k-plan.clientWidth/2,top:(I(z+d/2)+34)*k-plan.clientHeight/2,behavior:rm?'auto':'smooth'});
+}
+const setZoom=z=>{zoom=z;plan.classList.toggle('z2',z==='z2');document.querySelectorAll('[data-z]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.z===z));try{const s=JSON.parse(localStorage.getItem('placefinder')||'{}');s.zoom=z;localStorage.setItem('placefinder',JSON.stringify(s))}catch(e){};requestAnimationFrame(center)};
+document.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>setZoom(b.dataset.z));
+document.getElementById('dGo').onclick=()=>info.scrollIntoView({behavior:rm?'auto':'smooth',block:'start'});
+const setSel=(id,c)=>{sel=id;pick.value=id;save();draw();if(c)requestAnimationFrame(center)};
+pick.onchange=()=>setSel(pick.value,true);
+svg.addEventListener('click',e=>{const g=e.target.closest('.it');if(g)setSel(g.dataset.id)});
+const mb=document.getElementById('mBody'),mr=document.getElementById('mReq');
+const setMode=m=>{mode=m;mb.setAttribute('aria-pressed',m==='b');mr.setAttribute('aria-pressed',m==='r');save();draw()};
+mb.onclick=()=>setMode('b');mr.onclick=()=>setMode('r');
+document.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{unit=b.dataset.u;document.querySelectorAll('[data-u]').forEach(o=>o.setAttribute('aria-pressed',o===b));save();draw()});
+document.querySelectorAll('[data-u]').forEach(o=>o.setAttribute('aria-pressed',o.dataset.u===unit));
+mb.setAttribute('aria-pressed',mode==='b');mr.setAttribute('aria-pressed',mode==='r');
+pick.value=sel;draw();setZoom(zoom);
+}
+</script>
+</body>
+</html>
